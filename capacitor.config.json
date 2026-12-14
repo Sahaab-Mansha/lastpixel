@@ -1,0 +1,11 @@
+{
+  "appId": "com.thelastpixel.game",
+  "appName": "The Last Pixel",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#080A12"
+  },
+  "plugins": {
+    "StatusBar": { "overlaysWebView": true, "style": "DARK", "backgroundColor": "#080A12" }
+  }
+}

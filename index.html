@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#080A12" />
+    <meta name="description" content="THE LAST PIXEL - collect pixels, escape corrupted enemies and rebuild a destroyed world." />
+    <title>THE LAST PIXEL</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23080A12'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%233ef6ff'/%3E%3C/svg%3E" />
+    <!--
+      CrazyGames: when publishing, add the SDK script below. The game detects it
+      automatically (see src/core/Platform.js) and works without it elsewhere.
+      <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+    -->
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="game"></div>
+      <div id="vignette"></div>
+      <div id="damage-flash"></div>
+
+      <!-- In-game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-block hud-left">
+            <div id="hud-lives" class="lives" aria-label="Lives"></div>
+            <div class="stat"><span class="label" id="hud-score-label">SCORE</span><span id="hud-score" class="value">0</span></div>
+          </div>
+          <div class="hud-block hud-center">
+            <div class="recon-head"><span class="label" id="hud-bar-label">WORLD RESTORED</span><span id="hud-percent" class="value">0%</span></div>
+            <div id="hud-rival" class="rival-bar hidden"></div>
+            <div class="recon-bar" id="hud-recon-bar">
+              <div id="hud-recon-fill"></div>
+              <i style="left: 25%"></i><i style="left: 50%"></i><i style="left: 75%"></i>
+            </div>
+            <div id="hud-corrupt" class="corrupt-note hidden"></div>
+            <div id="hud-boss" class="boss-bar hidden"><span>NULL KING</span><div><i id="hud-boss-fill"></i></div></div>
+            <div class="hud-status">
+              <span id="hud-safe" class="safe-tag hidden">SAFE ZONE</span>
+              <span id="hud-power" class="power-tag hidden"><b id="hud-power-label"></b><i><em id="hud-power-fill"></em></i></span>
+            </div>
+          </div>
+          <div class="hud-block hud-right">
+            <div class="stat"><span class="label" id="hud-time-label">TIME</span><span id="hud-time" class="value">0:00</span></div>
+            <button id="btn-pause" class="icon-btn" aria-label="Pause">
+              <svg viewBox="0 0 8 8" width="16" height="16"><rect x="1" y="1" width="2" height="6" fill="currentColor" /><rect x="5" y="1" width="2" height="6" fill="currentColor" /></svg>
+            </button>
+          </div>
+        </div>
+        <canvas id="minimap" width="192" height="144" aria-hidden="true"></canvas>
+        <div id="team-panel" class="team-panel hidden"></div>
+        <div class="hud-bottom">
+          <div class="hud-block carry">
+            <div class="carry-head"><span class="label">CARRYING</span><span id="hud-carry" class="value">0/15</span></div>
+            <div id="carry-cells"></div>
+          </div>
+          <div id="hud-dash" class="dash-wrap" title="Dash (Space / Shift)"><div class="dash-ring"></div><div class="dash-label">DASH</div></div>
+        </div>
+        <div id="home-arrow" class="hidden"><div></div></div>
+      </div>
+
+      <!-- Touch controls -->
+      <div id="touch" class="hidden">
+        <div id="stick-base" class="hidden"><div id="stick-knob"></div></div>
+        <button id="touch-dash" aria-label="Dash">DASH</button>
+      </div>
+
+      <div id="banner" class="hidden"><canvas id="banner-canvas"></canvas><div id="banner-sub"></div></div>
+      <div id="toasts"></div>
+
+      <!-- Main menu -->
+      <section id="screen-menu" class="screen">
+        <div class="panel menu-panel">
+          <canvas id="title-canvas" aria-label="The Last Pixel"></canvas>
+          <p class="tagline">Collect pixels · Escape the corruption · Rebuild the world</p>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="modes">PLAY</button>
+            <button class="btn" data-action="howto">HOW TO PLAY</button>
+            <div class="btn-row">
+              <button class="btn" data-action="skins">SKINS</button>
+              <button class="btn" data-action="settings">SETTINGS</button>
+            </div>
+          </div>
+          <div class="records" id="menu-records"></div>
+        </div>
+        <button class="icon-btn corner mute-toggle" data-action="mute" aria-label="Toggle sound"></button>
+      </section>
+
+      <section id="screen-modes" class="screen hidden">
+        <div class="panel">
+          <h2>CHOOSE MODE</h2>
+          <div class="mode-cards">
+            <button class="mode-card" data-action="setup">
+              <b>SOLO</b>
+              <span>Restore the world alone. Survive the corruption, chase your best score.</span>
+              <small>1 PLAYER</small>
+            </button>
+            <button class="mode-card" data-action="lobby">
+              <b>TEAM UP</b>
+              <span>Rebuild together online, revive each other and defeat the Null King.</span>
+              <small>2–4 PLAYERS · ONLINE</small>
+            </button>
+            <button class="mode-card rival" data-action="rival">
+              <b>RIVAL</b>
+              <span>Every deposit paints the world your colour. Push your borders, check your rivals, steal the Prism.</span>
+              <small>2–4 PLAYERS · ONLINE · VERSUS</small>
+            </button>
+            <button class="mode-card openworld" data-action="openworld">
+              <b>OPEN WORLD</b>
+              <span>One persistent Rival world for up to 10 players. Drop in any time; your ground stays yours when you leave.</span>
+              <small>UP TO 10 PLAYERS · ONLINE · PERSISTENT</small>
+            </button>
+          </div>
+          <button class="btn" data-action="back">BACK</button>
+        </div>
+      </section>
+
+      <section id="screen-lobby" class="screen hidden">
+        <div class="panel">
+          <h2 id="lobby-title">TEAM UP</h2>
+          <p class="muted" id="lobby-mode-sub"></p>
+          <div id="lobby-join">
+            <label class="name-field"><span>Your name</span><input id="lobby-name" maxlength="12" autocomplete="off" spellcheck="false" /></label>
+            <div class="menu-buttons">
+              <button class="btn primary" data-action="quick" id="lobby-quick">QUICK MATCH</button>
+              <button class="btn" data-action="create">CREATE PRIVATE ROOM</button>
+              <div class="btn-row join-row">
+                <input id="lobby-code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" />
+                <button class="btn" data-action="join" id="lobby-join-btn">JOIN</button>
+              </div>
+              <button class="btn" data-action="back">BACK</button>
+            </div>
+            <div class="ow-board hidden" id="lobby-board"></div>
+          </div>
+          <div id="lobby-room" class="hidden">
+            <p class="muted" id="lobby-room-type"></p>
+            <div class="room-code" id="lobby-room-code"></div>
+            <div class="team-list" id="lobby-players"></div>
+            <div class="lobby-settings" id="lobby-settings"></div>
+            <p class="muted" id="lobby-hint"></p>
+            <div class="menu-buttons">
+              <button class="btn primary" data-action="mpstart" id="lobby-start">START MATCH</button>
+              <button class="btn" data-action="mpleave">LEAVE ROOM</button>
+            </div>
+          </div>
+          <p class="lobby-status" id="lobby-status"></p>
+        </div>
+      </section>
+
+      <section id="screen-mpmenu" class="screen hidden dim">
+        <div class="panel">
+          <h2>MENU</h2>
+          <p class="muted">Online matches keep running while this menu is open.</p>
+          <p class="muted ow-room hidden" id="mp-room"></p>
+          <div class="ow-board hidden" id="mp-board"></div>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="mpresume">BACK TO GAME</button>
+            <button class="btn" data-action="settings">SETTINGS</button>
+            <button class="btn" data-action="mpquit">LEAVE MATCH</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-reconnect" class="screen hidden dim">
+        <div class="panel">
+          <h2>RECONNECTING…</h2>
+          <p class="muted" id="reconnect-text">Connection lost. Your seat in the room is held for 30 seconds.</p>
+          <div class="menu-buttons">
+            <button class="btn" data-action="mpquit">LEAVE THE WORLD</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-teamend" class="screen hidden glass">
+        <div class="panel">
+          <canvas class="screen-title" id="teamend-title"></canvas>
+          <p class="muted" id="teamend-sub"></p>
+          <div class="summary" id="teamend-summary"></div>
+          <div class="team-stats" id="teamend-players"></div>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="mplobby">BACK TO LOBBY</button>
+            <button class="btn" data-action="mpleave">LEAVE ROOM</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-setup" class="screen hidden">
+        <div class="panel">
+          <h2>GAME SETUP</h2>
+          <div id="setup-options" class="setup-options"></div>
+          <p class="muted setup-summary" id="setup-summary"></p>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="start">START</button>
+            <button class="btn" data-action="back">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-howto" class="screen hidden">
+        <div class="panel">
+          <h2>HOW TO PLAY</h2>
+          <div class="howto-grid">
+            <div class="howto-item"><span class="sw cyan"></span><div><b>Collect</b> scattered pixels. You can carry up to <b>15</b>, and every one slows you a little.</div></div>
+            <div class="howto-item"><span class="sw core"></span><div><b>Deposit</b> them at the glowing <b>core</b> in the centre to rebuild the world. Bring 10+ at once for a score bonus.</div></div>
+            <div class="howto-item"><span class="sw red"></span><div><b>Chaser</b> hunts you and steals pixels. <b>Dash</b> into it to stun it and win your pixels back.</div></div>
+            <div class="howto-item"><span class="sw purple"></span><div><b>Glitch</b> corrupts restored land. <b>Walk over</b> purple tiles to repair them.</div></div>
+            <div class="howto-item"><span class="sw pink"></span><div><b>Destroyer</b> wakes at 50%. It cannot be stunned. Leave its red danger zones fast.</div></div>
+            <div class="howto-item"><span class="sw gold"></span><div>Each milestone (25 / 50 / 75%) transforms the world and restores a lost life. Hearts sometimes appear too: grab them!</div></div>
+            <div class="howto-item"><span class="sw cyan"></span><div><b>Home is safe</b>: enemies cannot hurt you inside the core ring. <b>Power-ups</b> appear there now and then: <b>Magnet</b> pulls pixels in, <b>Speed</b> makes you faster, <b>Shield</b> blocks one hit.</div></div>
+            <div class="howto-item"><span class="sw purple"></span><div><b>Rival</b>: deposit only at <b>your own core</b>. Each deposit claims ground in your colour, and once borders meet it takes your rivals' nearest tiles. <b>Dash into a rival</b> to knock 3 pixels loose (you are safe inside your own core). Carry the <b>Prism</b> home for a huge claim. Most ground at the end wins.</div></div>
+            <div class="howto-item"><span class="sw green"></span><div><b>Team Up</b>: deposit at any of the 3 stations, stand next to a downed teammate to <b>revive</b> them, and dash into the <b>Null King</b> while it is exposed after a slam.</div></div>
+          </div>
+          <div class="controls">
+            <div><kbd>WASD</kbd> / <kbd>ARROWS</kbd> move &nbsp; <kbd>SPACE</kbd> / <kbd>SHIFT</kbd> dash &nbsp; <kbd>P</kbd> / <kbd>ESC</kbd> pause</div>
+            <div>Mouse: hold left button to move toward the cursor, right-click to dash</div>
+            <div>Touch: drag anywhere on the left side to steer, tap DASH</div>
+          </div>
+          <button class="btn primary" data-action="back">BACK</button>
+        </div>
+      </section>
+
+      <section id="screen-skins" class="screen hidden">
+        <div class="panel">
+          <h2>SKINS</h2>
+          <p class="muted">Unlock new looks through achievements. No purchases, ever.</p>
+          <div id="skin-grid" class="skin-grid"></div>
+          <button class="btn primary" data-action="back">BACK</button>
+        </div>
+      </section>
+
+      <section id="screen-settings" class="screen hidden">
+        <div class="panel">
+          <h2>SETTINGS</h2>
+          <div class="settings">
+            <label class="setting"><span>Sound</span><button class="toggle" id="set-sound" role="switch"></button></label>
+            <label class="setting"><span>Music volume</span><input type="range" id="set-music" min="0" max="100" /></label>
+            <label class="setting"><span>Effects volume</span><input type="range" id="set-sfx" min="0" max="100" /></label>
+            <label class="setting"><span>Screen shake</span><button class="toggle" id="set-shake" role="switch"></button></label>
+            <label class="setting"><span>Records &amp; unlocks</span><button class="btn small danger" id="set-reset">RESET</button></label>
+          </div>
+          <button class="btn primary" data-action="back">BACK</button>
+        </div>
+      </section>
+
+      <section id="screen-pause" class="screen hidden dim">
+        <div class="panel">
+          <h2>PAUSED</h2>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="resume">RESUME</button>
+            <button class="btn" data-action="restart">RESTART</button>
+            <div class="btn-row">
+              <button class="btn" data-action="settings">SETTINGS</button>
+              <button class="btn" data-action="howto">HELP</button>
+            </div>
+            <button class="btn" data-action="menu">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-gameover" class="screen hidden dim">
+        <div class="panel">
+          <canvas class="screen-title" id="gameover-title"></canvas>
+          <p class="muted" id="gameover-sub">The corruption consumed the last pixel.</p>
+          <div class="summary" id="gameover-summary"></div>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="restart">PLAY AGAIN</button>
+            <button class="btn" data-action="menu">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-victory" class="screen hidden glass">
+        <div class="panel">
+          <canvas class="screen-title" id="victory-title"></canvas>
+          <p class="muted">Every pixel is home. The world lives again.</p>
+          <div class="summary" id="victory-summary"></div>
+          <div class="menu-buttons">
+            <button class="btn primary" data-action="restart">PLAY AGAIN</button>
+            <button class="btn" data-action="menu">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
